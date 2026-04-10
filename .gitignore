@@ -1,0 +1,25 @@
+# Ignore CMake build artifacts
+/build/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/Makefile
+/Makefile.cmake
+/compile_commands.json
+/Testing/
+
+# Ignore generated executables and object files
+*.exe
+*.obj
+*.o
+*.ilk
+*.pdb
+
+# Ignore editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Ignore merge artifacts and logs
+/merge/
+*.log
