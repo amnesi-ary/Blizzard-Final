@@ -1,97 +1,63 @@
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include "warrior.h"
 
 int Warrior::lion_loyalty_decay_ = 0;
 
 void Warrior::attack_init()
 {
-    std::sort(
-        weapons_.begin(), 
-        weapons_.end(), 
-        [](Weapon a, Weapon b) {
-            if (a.type_ < b.type_) {
-                return true;
-            }
-            if (a.durability_ < b.durability_) {
-                return true;
-            }
-            return false;
-        }
-    );
-    current_weapon_ = 0;
 }
 
 std::pair<int, int> Warrior::attack()
 {
-    if (weapons_.empty()) {
-        return {0, 0};
+    // get sword
+    if (weapons_[sword].type_ == empty) {
+        return {strength_, 0};
     }
-    auto& w = weapons_[current_weapon_];
-    
-    int de = w.damage_enemy(strength_);
-    int ds = w.damage_self(strength_);
-
-    // ninja won't get hurt from their bombs
-    if (type_ == ninja) {
-        ds = 0;
-    }
+    auto& w = weapons_[sword];
 
     // weapons wear out
-    w.use();
+    int d = w.use();
 
     // check if weapon is damaged
-    if (w.durability_ <= 0) {
-        weapons_.erase(weapons_.begin() + current_weapon_);
-        if (weapons_.size()) {
-            current_weapon_ = current_weapon_ % weapons_.size();
-        }
-    } else {
-        current_weapon_ = (current_weapon_ + 1) % weapons_.size();
+    if (w.damage_ == 0) {
+        w.type_ = empty;
     }
-    return {de, ds};
+    
+    return {strength_, d};
 }
 
 bool Warrior::has_attack_ability()
 {
-    // have no weapon
-    if (weapons_.empty()) {
-        return false;
-    }
-
-    // have no weapon except swords, which cause 0 damage
-    bool flag = false;
-    for (auto& w : weapons_) {
-        if (w.type_ != sword) {
-            flag = true;
-            break;
-        }
-        if (w.damage_enemy(strength_)) {
-            flag = true;
-            break;
-        }
-    }
-    return flag;
+    return true;
 }
 
 void Warrior::check_weapon()
 {
-    weapons_.erase(std::remove_if(
-        weapons_.begin(),
-        weapons_.end(),
-        [](Weapon x) { return x.durability_ <= 0; }
-    ), weapons_.end());
+    if (weapons_[sword].damage_ == 0) {
+        weapons_[sword].type_ = empty;
+    }
 }
 
 void Warrior::move()
 {
     switch (type_)
     {
-    case lion:
-        lion_loyalty_ -= lion_loyalty_decay_;
-        break;
     case iceman:
-        health_ -= (int)(health_ / 10);
+        // first step
+        if (iceman_steps_ == 0) {
+            iceman_steps_ += 1;
+            break;
+        }
+        // second step
+        if (health_ <= 9) {
+            health_ = 1;
+        } else {
+            health_ -= 9;
+        }
+        strength_ += 20;
+        iceman_steps_ = 0;
         break;
     default:
         break;
@@ -107,22 +73,32 @@ Warrior::Warrior(WarriorType type, Home* party, int idx, int health, int strengt
     , strength_(strength)
     , current_weapon_(0)
 {
+    // dragon kit
+    dragon_morale_ = (double)home_->meta_health_ / init_health[dragon];
+    
     // lion kit
     lion_loyalty_ = home_->meta_health_;
+
+    // iceman kit
+    iceman_steps_ = 0;
+
     // get initial weapon
+    weapons_.push_back(Weapon(empty));
+    weapons_.push_back(Weapon(empty));
+    weapons_.push_back(Weapon(empty));
+
     switch (type)
     {
     case dragon:
     case iceman:
-    case lion:
-        weapons_.push_back(Weapon(WeaponType(idx % 3)));
+        weapons_[idx % 3] = Weapon(WeaponType(idx % 3), strength_);
         break;
     case ninja:
-        weapons_.push_back(Weapon(WeaponType(idx % 3)));
-        weapons_.push_back(Weapon(WeaponType((idx + 1) % 3)));
-        std::sort(weapons_.begin(), weapons_.end());
+        weapons_[idx % 3] = Weapon(WeaponType(idx % 3), strength_);
+        weapons_[(idx + 1) % 3] = Weapon(WeaponType((idx + 1) % 3), strength_);
         break;
     }
+    check_weapon();
 }
 
 // <home> <type> <idx>
@@ -150,14 +126,62 @@ std::string Warrior::name()
 std::string Warrior::report()
 {
     std::string buf = "";
-    int nums[3] = {0, 0, 0};
-    for (const auto& w : weapons_) {
-        nums[w.type_]++;
+    std::vector<std::string> pool;
+    
+    if (weapons_[sword].type_ != empty) {
+        pool.push_back("sword(" + std::to_string(weapons_[sword].damage_) + ")");
     }
-    buf = std::to_string(nums[0]) + " sword " 
-        + std::to_string(nums[1]) + " bomb " 
-        + std::to_string(nums[2]) + " arrow and " 
-        + std::to_string(health_) + " elements";
-    // 2 sword 3 bomb 0 arrow and 7 elements
+    if (weapons_[bomb].type_ != empty) {
+        pool.push_back("bomb");
+    }
+    if (weapons_[arrow].type_ != empty) {
+        pool.push_back("arrow(" + std::to_string(weapons_[arrow].durability_) + ")");
+    }
+    if (pool.empty()) {
+        return "no weapon";
+    }
+    while (!pool.empty()) {
+        if (!buf.empty()) {
+            buf = buf + "," + pool.back();
+            pool.pop_back();
+        } else {
+            buf += pool.back();
+            pool.pop_back();
+        }
+    }
     return buf;
+}
+
+bool Warrior::died()
+{
+    return health_ <= 0;
+}
+
+int Warrior::damage()
+{
+    if (weapons_[sword].type_ == empty) {
+        return strength_ + 0;
+    }
+    return strength_ + weapons_[sword].damage_;
+}
+
+int Warrior::shot()
+{
+    if (weapons_[arrow].type_ == empty) {
+        return 0;
+    }
+    int d = weapons_[arrow].use();
+    if (weapons_[arrow].durability_ <= 0) {
+        weapons_[arrow].type_ = empty;
+    }
+    return d;
+}
+
+void Warrior::dragon_morale_change(bool is_winner)
+{
+    if (is_winner) {
+        dragon_morale_ += 0.2;
+    } else {
+        dragon_morale_ -= 0.2;
+    }
 }

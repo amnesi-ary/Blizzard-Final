@@ -1,16 +1,26 @@
 #include "weapon.h"
 
+int Weapon::s_arrow_damage = 0;
+
 int Weapon::use()
 {
-    if (this->type_ != sword) {
-        this->durability_ -= 1;
+    int d;
+    switch (type_) {
+    case sword:
+        d = damage_;
+        damage_ = damage_ * 8 / 10;
+        break;
+    case arrow:
+        d = s_arrow_damage;
+    case bomb:
+        durability_ --;
     }
-    return this->durability_;
+    return d;
 }
 
-int Weapon::damage_enemy(int strength)
+int Weapon::damage_by_strength_enemy(int strength)
 {
-    switch (this->type_)
+    switch (type_)
     {
     case sword:
         return strength * 2 / 10;
@@ -24,7 +34,7 @@ int Weapon::damage_enemy(int strength)
     return 0;
 }
 
-int Weapon::damage_self(int strength)
+int Weapon::damage_by_strength_self(int strength)
 {
     switch (this->type_)
     {
@@ -39,6 +49,7 @@ int Weapon::damage_self(int strength)
 Weapon::Weapon(WeaponType type)
 {
     this->type_ = type;
+    damage_ = 1;
     switch (type)
     {
     case sword:
@@ -46,7 +57,30 @@ Weapon::Weapon(WeaponType type)
         this->durability_ = 1;
         break;
     case arrow:
-        this->durability_ = 2;
+        this->durability_ = 3;
+        break;
+    default:
+        break;
+    }
+}
+
+
+Weapon::Weapon(WeaponType type, int damage)
+{
+    type_ = type;
+    switch (type)
+    {
+    case sword:
+        damage_ = damage * 2 / 10;
+        this->durability_ = 1;
+        break;
+    case bomb:
+        damage_ = damage;
+        this->durability_ = 1;
+        break;
+    case arrow:
+        damage_ = s_arrow_damage;
+        this->durability_ = 3;
         break;
     default:
         break;

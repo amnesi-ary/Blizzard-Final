@@ -42,14 +42,27 @@ public:
     void lion_escape();
 
     void march();
-    void move_warrior(std::weak_ptr<Warrior>& w, std::weak_ptr<Warrior>& place, int cc);
+    bool move_warrior(std::weak_ptr<Warrior>& w, std::weak_ptr<Warrior>& place, int cc);
 
+    void city_generate_meta();
+
+    void city_send_meta();
+
+    // deprecated
     void wolf_steal();
     void wolf_steal(City &c);
     void wolf_steal(Warrior* stealer, Warrior* other, City &c);
 
+    void arrow_war();
+    void arrow_war(std::shared_ptr<Warrior> shot, std::shared_ptr<Warrior> other);
+
+    void bomb_war();
+    void bomb_war(City &c);
+
     void battle();
     void battle(City &c);
+    void battle_reward(std::shared_ptr<Warrior> winner, std::shared_ptr<Warrior> other, City &c, bool yell = true);
+    void battle_punish(std::shared_ptr<Warrior> loser, std::shared_ptr<Warrior> other, City &c, bool yell = true);
     void battle_grab(Warrior* stealer, Warrior* other);
 
     void clean_dead_warriors();
